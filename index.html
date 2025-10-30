@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Medical Image Diagnoser</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    
+    <style>
+        /* Custom font for a clean, modern look */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #eef2ff; /* Light, clinical background (Indigo 50) */
+        }
+        /* Enhanced Scrollbar for aesthetics */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #93c5fd; border-radius: 10px; } /* Light blue */
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+
+        /* Custom spinner for loading states */
+        .custom-spinner {
+            border: 4px solid #3b82f6; /* Blue 500 */
+            border-top: 4px solid #60a5fa; /* Blue 400 */
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8 flex items-start justify-center">
+
+    <main class="w-full max-w-5xl">
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-extrabold text-gray-900 tracking-tight">
+                <span class="text-indigo-600">AI</span> Medical Diagnostic Simulator
+            </h1>
+            <p class="mt-3 text-xl text-gray-600">Analyze images, explore results, and generate patient-friendly insights.</p>
+        </header>
+
+        <!-- Main Content Card -->
+        <div class="bg-white p-6 md:p-12 rounded-2xl shadow-2xl border border-gray-100 transition-all duration-500 hover:shadow-3xl">
+            
+            <!-- 1. Image Upload Area -->
+            <section id="upload-section">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center gap-3 border-b pb-4">
+                    <i data-lucide="image-up" class="w-7 h-7 text-indigo-500"></i>
+                    Upload Medical Image
+                </h2>
+                
+                <div class="mt-4 flex justify-center px-6 pt-8 pb-8 border-4 border-indigo-200 border-dashed rounded-xl transition duration-300 hover:border-indigo-400 bg-indigo-50">
+                    <div class="space-y-3 text-center">
+                        <div class="mx-auto h-16 w-16 text-indigo-400" data-lucide="scan"></div>
+                        <div class="flex text-lg text-gray-700 font-medium">
+                            <label for="image-upload" class="relative cursor-pointer bg-transparent rounded-md text-indigo-600 hover:text-indigo-800 focus-within:outline-none transition-colors">
+                                <span>Click to upload a file</span>
+                                <input id="image-upload" name="image-upload" type="file" class="sr-only" accept="image/*" onchange="previewImage(event)">
+                            </label>
+                            <p class="pl-2">or drag and drop here</p>
+                        </div>
+                        <p id="file-name" class="text-sm text-gray-500">PNG, JPG, or GIF (Max 10MB)</p>
+                    </div>
+                </div>
+                
+                <!-- Image Preview and Analyze Button -->
+                <div id="image-preview-container" class="mt-8 pt-6 border-t border-gray-100 hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                        <div class="flex flex-col items-center p-4 bg-gray-50 rounded-lg shadow-inner">
+                            <h3 class="text-lg font-semibold text-gray-700 mb-3">Image Preview</h3>
+                            <img id="image-preview" class="max-h-80 w-auto rounded-lg shadow-xl border-4 border-white object-contain" alt="Image preview">
+                        </div>
+                        <div class="flex flex-col justify-center space-y-4">
+                            <button onclick="analyzeImage()" id="analyze-button" class="w-full py-4 px-6 rounded-full text-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition duration-300 shadow-lg hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                                Analyze Image
+                            </button>
+                            <p class="text-sm text-gray-500 text-center">Simulated analysis powered by Gemini's multimodal capabilities.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Loading State -->
+            <div id="loading-spinner" class="mt-12 text-center py-8 hidden bg-white rounded-xl shadow-lg">
+                <div class="custom-spinner mx-auto mb-4"></div>
+                <p class="text-indigo-600 text-lg font-medium">Analyzing the image... Generating structured diagnosis...</p>
+            </div>
+
+            <!-- 3. Results Display Area -->
+            <section id="results-section" class="mt-12 pt-8 border-t border-gray-200 hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
+                        <i data-lucide="stethoscope" class="w-7 h-7 text-green-600"></i>
+                        Diagnosis Report
+                    </h2>
+                    <div class="text-sm font-medium text-red-500 bg-red-50 p-2 rounded-lg border border-red-200">
+                        *AI Simulation. Not real medical advice.
+                    </div>
+                </div>
+                
+                <!-- Diagnosis Cards (Grid Layout) -->
+                <div id="diagnosis-results" class="grid md:grid-cols-4 gap-6">
+                    <!-- Results will be injected here -->
+                </div>
+
+                <!-- LLM Follow-up Features Section -->
+                <div class="mt-10 pt-8 border-t border-gray-100 space-y-4">
+                    <h3 class="text-2xl font-semibold text-gray-800 mb-4">AI Insight Tools</h3>
+
+                    <!-- Button Group: Now a 3-column grid on md and larger screens -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- NEW: Explanation Feature Button -->
+                        <button onclick="generateLaymansExplanation()" id="explanation-button" 
+                                class="w-full py-3 px-6 rounded-xl text-lg font-semibold text-white bg-green-600 hover:bg-green-700 transition duration-300 shadow-md focus:ring-4 focus:ring-green-300 disabled:opacity-50 disabled:cursor-not-allowed hidden">
+                            ✨ Explain Diagnosis in Plain Language
+                        </button>
+                        
+                        <!-- Existing Questions Feature Button -->
+                        <button onclick="generateFollowupQuestions()" id="followup-button" 
+                                class="w-full py-3 px-6 rounded-xl text-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 transition duration-300 shadow-md focus:ring-4 focus:ring-blue-300 disabled:opacity-50 disabled:cursor-not-allowed hidden">
+                            ❓ Generate Key Questions for Specialist
+                        </button>
+                        
+                        <!-- NEW: Export Report Button -->
+                        <button onclick="exportReport()" id="export-button" 
+                                class="w-full py-3 px-6 rounded-xl text-lg font-semibold text-white bg-gray-500 hover:bg-gray-600 transition duration-300 shadow-md focus:ring-4 focus:ring-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hidden">
+                            ⬇️ Export Full Report (TXT)
+                        </button>
+                    </div>
+
+                    <div id="questions-loading-spinner" class="mt-4 text-center hidden">
+                        <div class="custom-spinner mx-auto mb-2"></div>
+                        <p class="text-blue-600 text-sm">Drafting expert questions and explanations...</p>
+                    </div>
+                </div>
+                
+                <!-- NEW: Explanation Display Area -->
+                <div id="explanation-area" class="mt-8 p-6 bg-green-50 border-l-4 border-green-400 rounded-xl shadow-inner hidden">
+                    <h3 class="text-xl font-bold text-green-700 mb-3 flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-5 h-5"></i>
+                        Simplified Summary
+                    </h3>
+                    <p id="laymans-explanation" class="text-gray-700 leading-relaxed text-lg">
+                        <!-- Explanation will be injected here -->
+                    </p>
+                </div>
+
+                <!-- Existing Questions Display Area -->
+                <div id="followup-questions-area" class="mt-8 p-6 bg-blue-50 border-l-4 border-blue-400 rounded-xl shadow-inner hidden">
+                    <h3 class="text-xl font-bold text-blue-700 mb-3 flex items-center gap-2">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                        Key Questions for Your Doctor
+                    </h3>
+                    <ul id="questions-list" class="list-disc pl-5 space-y-2 text-gray-700 text-lg">
+                        <!-- Questions will be injected here -->
+                    </ul>
+                </div>
+                
+                <!-- Error Message -->
+                <div id="error-message" class="text-red-700 bg-red-100 p-4 rounded-xl mt-6 border border-red-300 hidden" role="alert"></div>
+            </section>
+
+        </div>
+    </main>
+    
+    <!-- FIREBASE AND GEMINI API SCRIPTS -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setDoc, doc, collection, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // --- Global Variables (Mandatory for Canvas Environment) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db;
+        let auth;
+        let userId = 'anonymous'; // Default ID
+        let currentDiagnosis = null; // To store the result for follow-up features
+
+        // --- Firebase Initialization and Authentication ---
+        async function initializeFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length > 0) {
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    
+                    if (initialAuthToken) {
+                        const userCredential = await signInWithCustomToken(auth, initialAuthToken);
+                        userId = userCredential.user.uid;
+                        console.log("Authenticated successfully with custom token.");
+                    } else {
+                        const userCredential = await signInAnonymously(auth);
+                        userId = userCredential.user.uid || crypto.randomUUID();
+                        console.log("Signed in anonymously.");
+                    }
+                } else {
+                    console.warn("Firebase config not available. Running in simulation mode.");
+                    userId = crypto.randomUUID();
+                }
+
+                if (db) {
+                    const userRef = doc(collection(db, 'artifacts', appId, 'users', userId, 'config'), 'user_profile');
+                    await setDoc(userRef, { lastLogin: new Date().toISOString() }, { merge: true });
+                }
+
+            } catch (error) {
+                console.error("Firebase Initialization/Authentication Error:", error);
+            }
+        }
+        
+        initializeFirebase();
+
+
+        // --- Gemini API Functionality ---
+
+        /**
+         * Calls the Gemini API to analyze the image and return a structured JSON response.
+         */
+        window.analyzeImage = async function() {
+            const imageInput = document.getElementById('image-upload');
+            const file = imageInput.files[0];
+            const base64Data = imageInput.dataset.base64;
+            
+            if (!file || !base64Data) {
+                document.getElementById('error-message').textContent = "Please upload an image before analyzing.";
+                document.getElementById('error-message').classList.remove('hidden');
+                return;
+            }
+
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const resultsSection = document.getElementById('results-section');
+            const errorMessage = document.getElementById('error-message');
+            const analyzeButton = document.getElementById('analyze-button');
+            
+            // Hide previous results/features
+            document.getElementById('explanation-button').classList.add('hidden');
+            document.getElementById('explanation-area').classList.add('hidden');
+            document.getElementById('followup-button').classList.add('hidden');
+            document.getElementById('followup-questions-area').classList.add('hidden');
+            document.getElementById('export-button').classList.add('hidden');
+            
+            loadingSpinner.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            analyzeButton.disabled = true;
+            analyzeButton.textContent = 'Analyzing...';
+            
+            const systemPrompt = "You are a professional medical diagnostic assistant. Your task is to analyze the provided medical image (e.g., X-ray, MRI, dermoscopy, etc.) and provide a simulated, plausible diagnosis. The diagnosis is for demonstration purposes only and is not real medical advice. Based on the visual evidence, provide a plausible disease diagnosis, an estimated risk percentage (between 50 and 99, based on visual severity), a common cure suggestion, and the appropriate medical specialist. The response must be a single JSON object strictly following the provided schema.";
+            
+            const userQuery = "Analyze this medical image for a potential diagnosis.";
+            const mimeType = file.type;
+            const apiKey = ""; 
+            const model = "gemini-2.5-flash-preview-09-2025";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: userQuery },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType,
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }
+                ],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "disease": { "type": "STRING", "description": "The diagnosed disease name." },
+                            "risk_percentage": { "type": "NUMBER", "description": "The estimated risk percentage, e.g., 85." },
+                            "cure_suggestion": { "type": "STRING", "description": "A general suggestion for cure or treatment." },
+                            "specialist": { "type": "STRING", "description": "The type of doctor or medical specialist required." }
+                        },
+                        required: ["disease", "risk_percentage", "cure_suggestion", "specialist"]
+                    }
+                }
+            };
+
+            let diagnosisData = null;
+            let attempts = 0;
+            const maxAttempts = 3;
+            let delay = 1000; 
+
+            while (attempts < maxAttempts) {
+                attempts++;
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (jsonText) {
+                        diagnosisData = JSON.parse(jsonText);
+                        break; // Success
+                    } else {
+                        throw new Error("Empty response or unexpected JSON structure from AI.");
+                    }
+
+                } catch (error) {
+                    console.error(`Attempt ${attempts} failed:`, error);
+                    if (attempts < maxAttempts) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else {
+                        errorMessage.textContent = "Error: Could not complete the AI analysis after multiple attempts. Please try a different image or prompt.";
+                        errorMessage.classList.remove('hidden');
+                    }
+                }
+            }
+            
+            // Restore UI state
+            loadingSpinner.classList.add('hidden');
+            analyzeButton.disabled = false;
+            analyzeButton.textContent = 'Analyze Image';
+
+            if (diagnosisData) {
+                currentDiagnosis = diagnosisData;
+                displayResults(diagnosisData);
+                resultsSection.classList.remove('hidden');
+            }
+        };
+
+        /**
+         * ✨ Calls the Gemini API to explain the diagnosis in simple terms.
+         */
+        window.generateLaymansExplanation = async function() {
+            if (!currentDiagnosis) return;
+
+            const diagnosis = currentDiagnosis.disease;
+            const cure = currentDiagnosis.cure_suggestion;
+
+            const button = document.getElementById('explanation-button');
+            const explanationArea = document.getElementById('explanation-area');
+            const explanationText = document.getElementById('laymans-explanation');
+            
+            const originalButtonText = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Generating Explanation...';
+            explanationArea.classList.add('hidden');
+            explanationText.innerHTML = ''; 
+
+            const systemPrompt = `You are a friendly, compassionate health explainer. Your goal is to simplify the following medical diagnosis for a layperson. Explain what the condition is, why it might be serious, and briefly describe the suggested cure, using simple analogies and everyday language. Write the response as a single, friendly paragraph.`;
+            
+            const userQuery = `Simplify this diagnosis: Condition: ${diagnosis}. Suggested treatment: ${cure}.`;
+            const apiKey = ""; 
+            const model = "gemini-2.5-flash-preview-09-2025";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            let explanation = null;
+            let attempts = 0;
+            const maxAttempts = 3;
+            let delay = 1000;
+
+            while (attempts < maxAttempts) {
+                attempts++;
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    explanation = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (explanation) {
+                        break; // Success
+                    } else {
+                        throw new Error("Empty response from AI.");
+                    }
+
+                } catch (error) {
+                    console.error(`Attempt ${attempts} failed:`, error);
+                    if (attempts < maxAttempts) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else {
+                        explanationText.innerHTML = `<span class="text-red-600">Could not generate explanation. Please try again.</span>`;
+                        explanationArea.classList.remove('hidden');
+                        break;
+                    }
+                }
+            }
+            
+            // Restore UI state
+            button.disabled = false;
+            button.textContent = originalButtonText;
+
+            if (explanation) {
+                explanationText.textContent = explanation;
+                explanationArea.classList.remove('hidden');
+            }
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        };
+
+
+        /**
+         * ✨ Calls the Gemini API to generate intelligent follow-up questions based on the diagnosis.
+         */
+        window.generateFollowupQuestions = async function() {
+            if (!currentDiagnosis) return;
+
+            const diagnosis = currentDiagnosis.disease;
+            const specialist = currentDiagnosis.specialist;
+
+            const button = document.getElementById('followup-button');
+            const loadingSpinner = document.getElementById('questions-loading-spinner');
+            const questionsArea = document.getElementById('followup-questions-area');
+            const questionsList = document.getElementById('questions-list');
+            
+            const originalButtonText = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Drafting Questions...';
+            loadingSpinner.classList.remove('hidden');
+            questionsArea.classList.add('hidden');
+            questionsList.innerHTML = ''; // Clear previous questions
+
+            const systemPrompt = `You are an intelligent medical companion. Your goal is to generate 5 concise, high-quality, and essential questions a patient should ask their ${specialist} regarding their simulated diagnosis of ${diagnosis}. These questions should cover prognosis, treatment options, lifestyle changes, and next steps. Return the questions as a JSON array of strings.`;
+            
+            const userQuery = `Generate 5 key questions for a ${specialist} about the diagnosis of ${diagnosis}.`;
+            const apiKey = ""; 
+            const model = "gemini-2.5-flash-preview-09-2025";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: { "type": "STRING" }
+                    }
+                }
+            };
+
+            let questions = null;
+            let attempts = 0;
+            const maxAttempts = 3;
+            let delay = 1000;
+
+            while (attempts < maxAttempts) {
+                attempts++;
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (jsonText) {
+                        questions = JSON.parse(jsonText);
+                        break; // Success
+                    } else {
+                        throw new Error("Empty response or unexpected JSON structure from AI.");
+                    }
+
+                } catch (error) {
+                    console.error(`Attempt ${attempts} failed:`, error);
+                    if (attempts < maxAttempts) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else {
+                        questionsList.innerHTML = `<li class="text-red-600 list-none ml-[-20px]">Could not generate questions. Please try again.</li>`;
+                        questionsArea.classList.remove('hidden');
+                        break;
+                    }
+                }
+            }
+            
+            // Restore UI state
+            button.disabled = false;
+            button.textContent = originalButtonText;
+            loadingSpinner.classList.add('hidden');
+
+            if (questions && Array.isArray(questions)) {
+                questions.forEach(q => {
+                    questionsList.innerHTML += `<li>${q}</li>`;
+                });
+                questionsArea.classList.remove('hidden');
+            }
+
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        };
+
+        /**
+         * ⬇️ Exports the full diagnosis report, including AI insights, as a text file.
+         */
+        window.exportReport = function() {
+            if (!currentDiagnosis) {
+                document.getElementById('error-message').textContent = "No diagnosis data available to export.";
+                document.getElementById('error-message').classList.remove('hidden');
+                return;
+            }
+
+            // 1. Gather core diagnosis data
+            const { disease, risk_percentage, cure_suggestion, specialist } = currentDiagnosis;
+
+            // 2. Gather AI insights (optional)
+            const explanationElement = document.getElementById('laymans-explanation');
+            const explanationText = explanationElement && !explanationElement.closest('#explanation-area').classList.contains('hidden') 
+                                    ? explanationElement.textContent 
+                                    : 'N/A (Generate explanation first)';
+
+            const questionsList = document.getElementById('questions-list').querySelectorAll('li');
+            let questionsText = 'N/A (Generate questions first)';
+            if (questionsList.length > 0) {
+                questionsText = Array.from(questionsList).map((li, index) => `${index + 1}. ${li.textContent}`).join('\n');
+            }
+
+            // 3. Format the complete report string
+            const reportContent = `
+--- AI MEDICAL DIAGNOSTIC REPORT ---
+Generated on: ${new Date().toLocaleString()}
+
+[ CORE DIAGNOSIS ]
+------------------
+Disease Detected: ${disease}
+Estimated Risk: ${risk_percentage}%
+Suggested Treatment: ${cure_suggestion}
+Recommended Specialist: ${specialist}
+
+\n[ SIMPLIFIED PATIENT EXPLANATION ]
+----------------------------------
+${explanationText}
+
+\n[ KEY QUESTIONS FOR YOUR DOCTOR ]
+---------------------------------
+${questionsText}
+
+--- END OF REPORT ---
+*Disclaimer: This report is a simulation generated by an AI model and is not real medical advice. Always consult a qualified healthcare professional for diagnosis and treatment.
+            `.trim();
+
+            // 4. Create and trigger download
+            const blob = new Blob([reportContent], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            
+            a.href = url;
+            a.download = `AI_Diagnosis_Report_${new Date().toISOString().slice(0, 10)}.txt`; 
+            document.body.appendChild(a);
+            a.click();
+            
+            // Clean up
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+
+        // --- Helper Functions ---
+        
+        /**
+         * Handles image selection, preview, and converts it to Base64.
+         */
+        window.previewImage = function(event) {
+            const file = event.target.files[0];
+            const previewContainer = document.getElementById('image-preview-container');
+            const previewImageElement = document.getElementById('image-preview');
+            const fileNameElement = document.getElementById('file-name');
+            
+            if (file) {
+                fileNameElement.textContent = file.name;
+                const reader = new FileReader();
+                
+                reader.onload = (e) => {
+                    previewImageElement.src = e.target.result;
+                    event.target.dataset.base64 = e.target.result.split(',')[1]; 
+                    previewContainer.classList.remove('hidden');
+                };
+                
+                reader.readAsDataURL(file);
+            } else {
+                previewContainer.classList.add('hidden');
+                fileNameElement.textContent = 'PNG, JPG, or GIF (Max 10MB)';
+            }
+        };
+
+
+        /**
+         * Renders the diagnosis results in the UI.
+         * @param {Object} data - The structured JSON data from the AI.
+         */
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('diagnosis-results');
+            resultsDiv.innerHTML = ''; // Clear previous results
+
+            const items = [
+                { icon: 'virus', title: 'Disease Detected', value: data.disease, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+                { icon: 'shield-alert', title: 'Risk Percentage', value: `${data.risk_percentage}%`, color: 'text-red-600', bg: 'bg-red-50' },
+                { icon: 'pill', title: 'Suggested Cure/Treatment', value: data.cure_suggestion, color: 'text-green-600', bg: 'bg-green-50' },
+                { icon: 'stethoscope', title: 'Recommended Specialist', value: data.specialist, color: 'text-blue-600', bg: 'bg-blue-50' }
+            ];
+
+            items.forEach(item => {
+                const itemHtml = `
+                    <div class="p-5 ${item.bg} rounded-xl shadow-lg transition duration-300 hover:shadow-xl hover:scale-[1.02] transform">
+                        <div class="flex flex-col space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${item.color} ${item.bg} bg-opacity-70 border border-current">
+                                    <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <h3 class="text-sm font-semibold text-gray-500">${item.title}</h3>
+                            </div>
+                            <p class="text-xl font-bold ${item.color.replace('-600', '-800')}">${item.value}</p>
+                        </div>
+                    </div>
+                `;
+                resultsDiv.innerHTML += itemHtml;
+            });
+            
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            // Show the follow-up buttons and hide old content areas
+            document.getElementById('explanation-button').classList.remove('hidden');
+            document.getElementById('explanation-button').disabled = false;
+            document.getElementById('explanation-area').classList.add('hidden');
+            
+            document.getElementById('followup-button').classList.remove('hidden');
+            document.getElementById('followup-button').disabled = false;
+            document.getElementById('followup-questions-area').classList.add('hidden');
+
+            // Show the new export button
+            document.getElementById('export-button').classList.remove('hidden');
+            document.getElementById('export-button').disabled = false;
+        }
+
+    </script>
+    <!-- Script to call createIcons once the page is fully loaded, rendering the static icons -->
+    <script>
+        window.addEventListener('load', () => {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        });
+    </script>
+</body>
+</html>
